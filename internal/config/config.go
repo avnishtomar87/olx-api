@@ -7,8 +7,9 @@ import (
 )
 
 type Config struct {
-	PORT string
-	ENV  string
+	PORT        string
+	ENV         string
+	DatabaseUrl string
 }
 
 func MustLoad() Config {
@@ -27,8 +28,14 @@ func MustLoad() Config {
 	if env == "" {
 		panic("ENV not found")
 	}
+
+	databaseUrl := os.Getenv("DATABASE_URL")
+	if databaseUrl == "" {
+		panic("database url not found")
+	}
 	return Config{
-		PORT: port,
-		ENV:  env,
+		PORT:        port,
+		ENV:         env,
+		DatabaseUrl: databaseUrl,
 	}
 }
