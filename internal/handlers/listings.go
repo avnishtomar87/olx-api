@@ -28,7 +28,8 @@ func NewListingHandler(db *sql.DB) *ListHandler {
 }
 
 func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
-	rows, err := lh.db.Query(`SELECT id, title , city , description, price, created_at
+	ctx := r.Context()
+	rows, err := lh.db.QueryContext(ctx, `SELECT id, title , city , description, price, created_at
 		 FROM listings 
 		 ORDER BY created_at DESC
 		LIMIT 100`)
@@ -62,8 +63,9 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 }
 
 func (lh ListHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	id := r.PathValue("id")
-	_, err := lh.db.Query(`DELETE from listings WHERE id = $1`, id)
+	_, err := lh.db.ExecContext(ctx, `DELETE from listings WHERE id = $1`, id)
 	if err != nil {
 		log.Printf("delete.err :%v", err)
 		http.Error(w, "internal server", http.StatusInternalServerError)
