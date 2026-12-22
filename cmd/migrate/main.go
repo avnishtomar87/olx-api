@@ -35,7 +35,7 @@ func main() {
 		}
 	case "migrate-down":
 		log.Printf("migrate down")
-		if err := m.Down(); err != nil {
+		if err := m.Steps(-1); err != nil {
 			log.Fatal(err)
 		}
 	default:
