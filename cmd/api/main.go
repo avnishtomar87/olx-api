@@ -10,16 +10,17 @@ import (
 	"github.com/avnishtomar87/olx-api/internal/config"
 	"github.com/avnishtomar87/olx-api/internal/db"
 	"github.com/avnishtomar87/olx-api/internal/handlers"
+	"github.com/avnishtomar87/olx-api/internal/middleware"
 )
 
 func main() {
 
 	cnf := config.MustLoad()
-	handler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+	loggerHandler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
 		AddSource: true,
 		Level:     slog.LevelInfo,
 	})
-	logger := slog.New(handler)
+	logger := slog.New(loggerHandler)
 	slog.SetDefault(logger)
 
 	db, dberr := db.Connect(cnf.DatabaseUrl)
@@ -36,10 +37,10 @@ func main() {
 	mux.HandleFunc("GET /healthz", handlers.Health)
 	mux.HandleFunc("GET /listings", lh.List)
 	mux.HandleFunc("DELETE /listings/{id}", lh.Delete)
-
+	handler := middleware.RequestId(mux)
 	srv := http.Server{
 		Addr:         ":" + cnf.PORT,
-		Handler:      mux,
+		Handler:      handler,
 		ReadTimeout:  time.Second * 10,
 		WriteTimeout: time.Second * 10,
 		IdleTimeout:  time.Second * 10,

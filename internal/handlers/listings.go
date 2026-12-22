@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/avnishtomar87/olx-api/internal/middleware"
 )
 
 type listing struct {
@@ -31,12 +33,13 @@ func NewListingHandler(db *sql.DB, logger *slog.Logger) *ListHandler {
 
 func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	requestId := middleware.GetRequestId(ctx)
 	rows, err := lh.db.QueryContext(ctx, `SELECT id, title , city , description, price, created_at
 		 FROM listings 
 		 ORDER BY created_at DESC
 		LIMIT 100`)
 	if err != nil {
-		lh.logger.Error("query:", "err", err)
+		lh.logger.Error("query:", "err", "requestId", requestId, err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -45,7 +48,7 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var l listing
 		if err := rows.Scan(&l.ID, &l.Description, &l.City, &l.Title, &l.Price, &l.CreatedAt); err != nil {
-			lh.logger.Error("rows.Scan:", "err", err)
+			lh.logger.Error("rows.Scan:", "requestId", requestId, "err", err)
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
@@ -54,11 +57,11 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := rows.Err(); err != nil {
-		lh.logger.Error("rows.err", "err", err)
+		lh.logger.Error("rows.err", "requestId", requestId, "err", err)
 		http.Error(w, "internal server", http.StatusInternalServerError)
 	}
 
-	lh.logger.Info("listing fetches success", "total", len(listings))
+	lh.logger.Info("listing fetches success", "total", "requestId", requestId, len(listings))
 
 	w.Header().Set("content-type", "applicattion/json")
 	w.WriteHeader(http.StatusOK)
@@ -68,10 +71,11 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 
 func (lh ListHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	requestId := middleware.GetRequestId(ctx)
 	id := r.PathValue("id")
 	_, err := lh.db.ExecContext(ctx, `DELETE from listings WHERE id = $1`, id)
 	if err != nil {
-		lh.logger.Error("delete failed", "listing id", id, "err", err)
+		lh.logger.Error("delete failed", "listing id", id, "requestId", requestId, "err", err)
 		http.Error(w, "internal server", http.StatusInternalServerError)
 	}
 
