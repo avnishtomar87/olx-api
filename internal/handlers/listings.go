@@ -3,7 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 	"time"
 )
@@ -18,12 +18,14 @@ type listing struct {
 }
 
 type ListHandler struct {
-	db *sql.DB
+	db     *sql.DB
+	logger *slog.Logger
 }
 
-func NewListingHandler(db *sql.DB) *ListHandler {
+func NewListingHandler(db *sql.DB, logger *slog.Logger) *ListHandler {
 	return &ListHandler{
-		db: db,
+		db:     db,
+		logger: logger,
 	}
 }
 
@@ -34,7 +36,7 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 		 ORDER BY created_at DESC
 		LIMIT 100`)
 	if err != nil {
-		log.Printf("query:,%v", err)
+		lh.logger.Error("query:", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -43,7 +45,7 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var l listing
 		if err := rows.Scan(&l.ID, &l.Description, &l.City, &l.Title, &l.Price, &l.CreatedAt); err != nil {
-			log.Printf("rows.Scan:%v", err)
+			lh.logger.Error("rows.Scan:", "err", err)
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
@@ -52,9 +54,11 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := rows.Err(); err != nil {
-		log.Printf("rows.err:%v", err)
+		lh.logger.Error("rows.err", "err", err)
 		http.Error(w, "internal server", http.StatusInternalServerError)
 	}
+
+	lh.logger.Info("listing fetches success", "total", len(listings))
 
 	w.Header().Set("content-type", "applicattion/json")
 	w.WriteHeader(http.StatusOK)
@@ -67,7 +71,7 @@ func (lh ListHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	_, err := lh.db.ExecContext(ctx, `DELETE from listings WHERE id = $1`, id)
 	if err != nil {
-		log.Printf("delete.err :%v", err)
+		lh.logger.Error("delete failed", "listing id", id, "err", err)
 		http.Error(w, "internal server", http.StatusInternalServerError)
 	}
 

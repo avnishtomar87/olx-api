@@ -2,7 +2,9 @@ package main
 
 import (
 	"log"
+	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/avnishtomar87/olx-api/internal/config"
@@ -13,6 +15,12 @@ import (
 func main() {
 
 	cnf := config.MustLoad()
+	handler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		AddSource: true,
+		Level:     slog.LevelInfo,
+	})
+	logger := slog.New(handler)
+	slog.SetDefault(logger)
 
 	db, dberr := db.Connect(cnf.DatabaseUrl)
 	if dberr != nil {
@@ -24,7 +32,7 @@ func main() {
 	log.Printf("starting olx server")
 
 	mux := http.NewServeMux()
-	lh := handlers.NewListingHandler(db)
+	lh := handlers.NewListingHandler(db, logger)
 	mux.HandleFunc("GET /healthz", handlers.Health)
 	mux.HandleFunc("GET /listings", lh.List)
 	mux.HandleFunc("DELETE /listings/{id}", lh.Delete)
