@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/avnishtomar87/olx-api/internal/httpx"
 	"github.com/avnishtomar87/olx-api/internal/middleware"
 )
 
@@ -35,12 +36,12 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	requestId := middleware.GetRequestId(ctx)
 	rows, err := lh.db.QueryContext(ctx, `SELECT id, title , city , description, price, created_at
-		 FROM listings 
+		 FROM listings
 		 ORDER BY created_at DESC
 		LIMIT 100`)
 	if err != nil {
 		lh.logger.Error("query:", "err", "requestId", requestId, err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
 		return
 	}
 	defer rows.Close()
@@ -49,7 +50,7 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 		var l listing
 		if err := rows.Scan(&l.ID, &l.Description, &l.City, &l.Title, &l.Price, &l.CreatedAt); err != nil {
 			lh.logger.Error("rows.Scan:", "requestId", requestId, "err", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
+			httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
 			return
 		}
 
@@ -58,7 +59,7 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	if err := rows.Err(); err != nil {
 		lh.logger.Error("rows.err", "requestId", requestId, "err", err)
-		http.Error(w, "internal server", http.StatusInternalServerError)
+		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
 	}
 
 	lh.logger.Info("listing fetches success", "total", "requestId", requestId, len(listings))
@@ -76,7 +77,7 @@ func (lh ListHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	_, err := lh.db.ExecContext(ctx, `DELETE from listings WHERE id = $1`, id)
 	if err != nil {
 		lh.logger.Error("delete failed", "listing id", id, "requestId", requestId, "err", err)
-		http.Error(w, "internal server", http.StatusInternalServerError)
+		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
 	}
 
 	w.WriteHeader(http.StatusNoContent)
