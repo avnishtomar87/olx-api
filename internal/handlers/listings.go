@@ -15,7 +15,7 @@ type listing struct {
 	ID          string    `json:"id"`
 	Title       string    `json:"title"`
 	Description string    `json:"description"`
-	Price       string    `json:"price"`
+	Price       int64     `json:"price"`
 	City        string    `json:"city"`
 	CreatedAt   time.Time `json:"createdAt"`
 }
@@ -81,4 +81,32 @@ func (lh ListHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (lh ListHandler) Create(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	requestId := middleware.GetRequestId(ctx)
+
+	var req listing
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		lh.logger.Error("body parsing failed", "requestId", requestId, "err", err)
+		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
+		return
+	}
+
+	row := lh.db.QueryRowContext(ctx, `INSERT INTO listings (title,description,price,city) values($1,$2,$3,$4) RETURNING id
+	`, req.Title, req.Description, req.Price, req.City)
+	var id string
+	if err := row.Scan(&id); err != nil {
+		lh.logger.Error("failed to scan", "requestId", requestId, "err", err)
+		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
+		return
+	}
+	lh.logger.Info("record insert success", "requestId", requestId, "listing id", id)
+
+	w.Header().Set("content-type", "applicattion/json")
+	w.WriteHeader(http.StatusCreated)
+
+	_ = json.NewEncoder(w).Encode(map[string]string{"id": id})
+
 }
