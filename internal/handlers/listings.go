@@ -87,26 +87,26 @@ func (lh ListHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	requestId := middleware.GetRequestId(ctx)
 
-	var req listing
+	var req CreateListingDto
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		lh.logger.Error("body parsing failed", "requestId", requestId, "err", err)
 		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
 		return
 	}
 
-	row := lh.db.QueryRowContext(ctx, `INSERT INTO listings (title,description,price,city) values($1,$2,$3,$4) RETURNING id
+	row := lh.db.QueryRowContext(ctx, `INSERT INTO listings (title,description,price,city) values($1,$2,$3,$4) RETURNING id,title,created_at
 	`, req.Title, req.Description, req.Price, req.City)
-	var id string
-	if err := row.Scan(&id); err != nil {
+	var out CreateListingDtoReponse
+	if err := row.Scan(&out.ID, &out.Title, &out.CreatedAt); err != nil {
 		lh.logger.Error("failed to scan", "requestId", requestId, "err", err)
 		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
 		return
 	}
-	lh.logger.Info("record insert success", "requestId", requestId, "listing id", id)
+	lh.logger.Info("record insert success", "requestId", requestId, "listing id", out.ID)
 
 	w.Header().Set("content-type", "applicattion/json")
 	w.WriteHeader(http.StatusCreated)
 
-	_ = json.NewEncoder(w).Encode(map[string]string{"id": id})
+	_ = json.NewEncoder(w).Encode(out)
 
 }
