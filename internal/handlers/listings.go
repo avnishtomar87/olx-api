@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -41,7 +42,7 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 		LIMIT 100`)
 	if err != nil {
 		lh.logger.Error("query:", "err", "requestId", requestId, err)
-		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
+		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError), "")
 		return
 	}
 	defer rows.Close()
@@ -50,7 +51,7 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 		var l listing
 		if err := rows.Scan(&l.ID, &l.Description, &l.City, &l.Title, &l.Price, &l.CreatedAt); err != nil {
 			lh.logger.Error("rows.Scan:", "requestId", requestId, "err", err)
-			httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
+			httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError), "")
 			return
 		}
 
@@ -59,7 +60,7 @@ func (lh ListHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	if err := rows.Err(); err != nil {
 		lh.logger.Error("rows.err", "requestId", requestId, "err", err)
-		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
+		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError), "")
 	}
 
 	lh.logger.Info("listing fetches success", "total", "requestId", requestId, len(listings))
@@ -77,7 +78,7 @@ func (lh ListHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	_, err := lh.db.ExecContext(ctx, `DELETE from listings WHERE id = $1`, id)
 	if err != nil {
 		lh.logger.Error("delete failed", "listing id", id, "requestId", requestId, "err", err)
-		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
+		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError), "")
 	}
 
 	w.WriteHeader(http.StatusNoContent)
@@ -90,7 +91,14 @@ func (lh ListHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req CreateListingDto
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		lh.logger.Error("body parsing failed", "requestId", requestId, "err", err)
-		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
+		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError), "")
+		return
+	}
+
+	if err := req.Validate(); err != nil {
+		var verr *ValidationError
+		errors.As(err, &verr)
+		httpx.Error(w, err.Error(), http.StatusBadRequest, httpx.CodeValidationFailed, verr.Field)
 		return
 	}
 
@@ -99,7 +107,7 @@ func (lh ListHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var out CreateListingDtoReponse
 	if err := row.Scan(&out.ID, &out.Title, &out.CreatedAt); err != nil {
 		lh.logger.Error("failed to scan", "requestId", requestId, "err", err)
-		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError))
+		httpx.Error(w, "something went wrong", http.StatusInternalServerError, httpx.Code(httpx.InternalServerError), "")
 		return
 	}
 	lh.logger.Info("record insert success", "requestId", requestId, "listing id", out.ID)
